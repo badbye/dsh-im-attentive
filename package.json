@@ -1,6 +1,6 @@
 {
   "name": "dsh-im-attentive",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "飞书与 Lark 群聊回复决策、历史技能和消息回执",
   "type": "module",
   "engines": {

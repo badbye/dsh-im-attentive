@@ -12,6 +12,8 @@
 
 每家可单独修改完整 URL 和模型 ID，也可分别恢复默认值。API Key 均无默认值。
 
+从内网 HTTP 页面打开设置时，浏览器可能不支持 Web Crypto。此时由 DSH 服务端根据服务和地址计算密钥标识，沿用已有凭据。凭据状态暂时不可用时，仍可填写新密钥并测试或保存。HTTP 页面与 DSH 之间的传输未加密，建议通过 HTTPS 或 SSH 隧道访问。
+
 - Jev  `jev-latest`  `https://api.typesafe.ai/v1/systemone`
 - OpenAI Decisions  `gpt-6-luna`  `https://api.openai.com/v1/decisions`
 - Gemini Decisions  `gemini-decision-2`  `https://generativelanguage.googleapis.com/v1beta/decisions`

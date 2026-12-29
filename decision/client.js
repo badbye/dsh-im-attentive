@@ -16,7 +16,12 @@ window.__ModuleLoader__.load({
       if (service==='openai' && /\/v1\/?$/.test(u.pathname)) u.pathname=u.pathname.replace(/\/?$/,'/decisions')
       return u.href
     }
-    async function reference(service,url) {
+    async function reference(service,url,connection) {
+      if(!globalThis.crypto?.subtle){
+        const r=await connection.rpc.call('/api','im-attentive/test',{action:'reference',service,url},AbortSignal.timeout(5000))
+        if(!r.ok||!r.value?.ref)throw Error('reference')
+        return r.value.ref
+      }
       const bytes = new TextEncoder().encode(endpoint(url,service))
       const hash = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes))
       return 'DSH_IM_'+service.toUpperCase()+'_'+Array.from(hash.slice(0,16),b=>b.toString(16).padStart(2,'0')).join('')
@@ -37,6 +42,9 @@ window.__ModuleLoader__.load({
         "stored": "已配置，留空保留原密钥",
         "missing": "请输入该地址的 API Key",
         "lookup": "检查凭据中…",
+        "unknown": "暂时无法确认已存密钥。可直接填写新密钥测试或保存，留空测试会尝试使用已存密钥。",
+        "keyError": "无法写入凭据库，请检查写入权限后重试。输入已保留。",
+        "keyReadonly": "凭据库只读。新密钥仅可测试，清空输入后可保存其他设置。",
         "remove": "清除密钥",
         "undo": "撤销清除",
         "removing": "保存后清除此地址的密钥，停止调用当前服务。",
@@ -58,6 +66,7 @@ window.__ModuleLoader__.load({
         "transport": "无法连接插件，请重启 Desktop 后重试。",
         "load": "正在加载…",
         "save": "保存设置",
+        "saving": "保存中…",
         "reload": "重新读取",
         "saved": "已保存",
         "error": "读取或保存失败，请重新读取并检查凭据状态。",
@@ -82,6 +91,9 @@ window.__ModuleLoader__.load({
         "stored": "Configured • leave blank to keep",
         "missing": "Enter an API key for this URL",
         "lookup": "Checking credentials…",
+        "unknown": "Could not check stored keys. Enter a new key to test or save, or leave blank to test the stored key.",
+        "keyError": "Could not write the key. Check credential permissions and retry. Your input is preserved.",
+        "keyReadonly": "Credentials are read-only. You can test a new key. Clear the input to save other settings.",
         "remove": "Clear key",
         "undo": "Undo removal",
         "removing": "Saving will clear the key for this URL and stop requests.",
@@ -103,6 +115,7 @@ window.__ModuleLoader__.load({
         "transport": "Could not contact the plugin. Restart Desktop and retry.",
         "load": "Loading…",
         "save": "Save settings",
+        "saving": "Saving…",
         "reload": "Reload",
         "saved": "Saved",
         "error": "Could not load or save. Reload and check the credential status.",
@@ -146,7 +159,9 @@ window.__ModuleLoader__.load({
           const [secret,key]=useState(''), [removed,remove]=useState(false)
           const [status,show]=useState(null)
           const service=v?.service, url=v?.[service+'Url'], modelKey=service+'Model'
-          const scope=service+"|"+url
+          let target
+          try{target=endpoint(url,service)}catch{}
+          const scope=service+'|'+target
           const info=status?.scope===scope?status:null
           function clear(){key('');remove(false);say('')}
           function edit(k,value){
@@ -154,37 +169,45 @@ window.__ModuleLoader__.load({
               try{endpoint(url)}catch{return say('address')}
               if(!v[modelKey].trim())return say('invalid')
             }
-            if(k==='service'||k===service+'Url')clear()
+            if(k==='service')clear()
+            if(k===service+'Url'){
+              let nextTarget
+              try{nextTarget=endpoint(value,service)}catch{}
+              if(!nextTarget||nextTarget!==target)clear()
+            }
             say('');set(prev=>({...prev,[k]:value}))
           }
           async function load(){
-            wait(true);clear()
+            wait(true);say('load')
             try {
               const result=await settings.describe()
               if(!result.ok)throw Error()
               if(!result.value.writable){set(null);say('readonly');return}
               const view=result.value.namespaces.find(x=>x.ns===ns)
               if(!view?.value)throw Error()
-              accept({...view});set(view.value);setPartial(false)
+              clear();accept({...view});set(view.value);setPartial(false)
             } catch {say('error')} finally {wait(false)}
           }
           useEffect(()=>{load()},[])
           useEffect(()=>{
-            if(!base)return
+            if(!base||!target)return
             let live=true
+            show(null)
+            const timer=setTimeout(()=>{if(live)show({scope,error:'unknown'})},5000)
             async function check(){
-              try{endpoint(url)}catch{if(live)show({scope,error:'address'});return}
               try{
-                const ref=await reference(service,url)
+                const ref=await reference(service,target,ctx.connection)
+                if(!live)return
                 const r=await credentials.describe([ref])
                 if(!r.ok || !r.value[ref])throw Error()
-                if(live)show({scope,ref,target:endpoint(url,service),configured:r.value[ref].configured,writable:r.value[ref].writable})
-              }catch{if(live)show({scope,error:'error'})}
+                if(live)show({scope,configured:r.value[ref].configured,writable:r.value[ref].writable})
+              }catch{if(live)show({scope,error:'unknown'})}finally{clearTimeout(timer)}
             }
-            check();return ()=>{live=false}
+            check();return ()=>{live=false;clearTimeout(timer)}
           },[scope,base])
           async function testCall(){
-            if(busy||removed||!info?.ref)return
+            if(busy||removed)return
+            if(!target)return say('address')
             if(!v[modelKey].trim()||!v.prompt.trim()||v.threshold===''||!(v.threshold>=0&&v.threshold<=1))return say('invalid')
             wait(true);say('testing')
             try{
@@ -197,27 +220,30 @@ window.__ModuleLoader__.load({
             }catch{say('transport')}finally{wait(false)}
           }
           async function save(){
-            if(!info?.ref || busy)return
+            if(busy)return
+            if(!target)return say('address')
             const next={...v,[modelKey]:v[modelKey].trim(),[service+'Url']:endpoint(url,service),threshold:Number(v.threshold),historyCount:Number(v.historyCount)}
             if(!next[modelKey]||!v.prompt.trim()||v.threshold===''||!(next.threshold>=0&&next.threshold<=1)||v.historyCount===''||!Number.isInteger(next.historyCount)||next.historyCount<0||next.historyCount>10)return say('invalid')
             for(const id of Object.keys(defaults)){
+              if(id!==service && next[id+'Model']===base.value[id+'Model'] && next[id+'Url']===base.value[id+'Url'])continue
               if(!next[id+'Model'].trim())return say('invalid')
               try{next[id+'Url']=endpoint(next[id+'Url'])}catch{return say('address')}
               next[id+'Model']=next[id+'Model'].trim()
             }
-            wait(true);say('');let committed=false
+            wait(true);say('saving');let committed=false
             try{
               if(removed||secret.trim()){
-                const r=removed?await credentials.unset(info.ref):await credentials.set(info.ref,secret.trim())
+                const ref=await reference(service,target,ctx.connection)
+                const r=removed?await credentials.unset(ref):await credentials.set(ref,secret.trim())
                 if(!r.ok)throw Error()
-                committed=true;clear()
+                committed=true;key('');remove(false)
               }
               const patch=Object.fromEntries(Object.entries(next).filter(([k,x])=>base.value[k]!==x))
               const r=Object.keys(patch).length?await settings.update(ns,patch,base.revision):{ok:true,value:{...base}}
               if(!r.ok||Object.keys(patch).some(k=>r.value.value[k]!==next[k]))throw Error()
               accept(r.value);set(r.value.value);clear();say('saved');setPartial(false)
             }catch{
-              if(committed){accept({...base});setPartial(true)}else say('error')
+              if(committed){accept({...base});setPartial(true);say('')}else say(removed||secret.trim()?'keyError':'error')
             }finally{wait(false)}
           }
           const button=(id,fn,off=false)=>h('button',{type:'button',disabled:busy||off,onClick:fn},t(id))
@@ -233,23 +259,23 @@ window.__ModuleLoader__.load({
             field(modelKey,{'aria-label':t('model'),className:'ia-wide',spellCheck:false}),
             line('url',button('official',()=>edit(service+'Url',defaults[service][0]),url===defaults[service][0])),
             field(service+'Url',{'aria-label':t('url'),type:'url',spellCheck:false,className:'ia-wide'}),
-            info?.target && info.target!==url && h('small',{style:{overflowWrap:'anywhere'}},t('target')+' · '+info.target),
-            info?.target?.startsWith('http:') && h('small',{role:'status'},t('unsafe')),
-            info?.ref && !info.writable && h('small',{role:'status'},t('readonly')),
+            target && target!==url && h('small',{style:{overflowWrap:'anywhere'}},t('target')+' · '+target),
+            target?.startsWith('http:') && h('small',{role:'status'},t('unsafe')),
+            info?.writable===false && h('small',{role:'status'},t('keyReadonly')),
             h('div',{className:'ia-line'},h('span',null,'API Key'),h('input',{type:'password',autoComplete:'new-password',spellCheck:false,
-              'aria-label':'API Key',className:'ia-key',value:secret,disabled:busy||removed||!info?.writable,placeholder:t(info?.configured?'stored':'missing'),
+              'aria-label':'API Key',className:'ia-key',value:secret,disabled:busy||removed,placeholder:t(info?.configured?'stored':'missing'),
               onChange:e=>{key(e.target.value);say('')}}),
               info?.configured && info.writable && button(removed?'undo':'remove',()=>{key('');remove(!removed);say('')})),
             h('small',null,t('security')),
-            (!info||info.error||removed||!info.configured&&!secret) && h('small',{role:'status'},t(!info?'lookup':info.error||(removed?'removing':'noKey'))),
+            (!target||!info||info.error||removed||!info.configured&&!secret.trim()) && h('small',{role:'status'},t(!target?'address':!info?'lookup':info.error||(removed?'removing':'noKey'))),
             h('label',null,t('prompt'),h('textarea',{value:v.prompt,disabled:busy,onChange:e=>edit('prompt',e.target.value)})),
             line('threshold',field('threshold',{type:'number',min:0,max:1,step:0.01})),
             line('historyCount',field('historyCount',{type:'number',min:0,max:10,step:1})),
             h('small',null,t('hint')),
             partial && h('small',{role:'alert'},t('partial')),
             h('footer',null,h('small',{role:'status'},note?.text||(note?t(note):'')),h('div',{className:'ia-controls'},button('reload',load),
-              button(note==='testing'?'testing':'test',testCall,removed||!info?.ref||(!secret.trim()&&!info.configured)),
-              h('button',{type:'button',className:'ia-primary',disabled:busy||!dirty||!info?.ref,onClick:save},t('save')))))
+              button(note==='testing'?'testing':'test',testCall,removed||!target||(!secret.trim()&&info?.configured===false)),
+              h('button',{type:'button',className:'ia-primary',disabled:busy||!dirty||!target||(info?.writable===false&&!!secret.trim()),onClick:save},t('save')))))
         }
         ctx.slots.inject('plugins.bundle.settings',()=>ctx.slots.register({name:'plugins.bundle.settings',id:ns,order:20,locale:ns,inject:()=>({})},
           ({subject})=>subject?.kind==='bundle'&&subject.pkg.name==='dsh-im-attentive'?h(Settings):null))

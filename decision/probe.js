@@ -1,4 +1,4 @@
-import { defaults, endpoint, requestScore } from './providers.js'
+import { defaults, endpoint, reference, requestScore } from './providers.js'
 
 // The connection service restricts exact Fetch routes to authenticated owner peers.
 export function registerTest(ctx,send=fetch){
@@ -8,10 +8,18 @@ export function registerTest(ctx,send=fetch){
       if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return new Response(null,{status:415})
       const msg=await req.json().catch(()=>null)
       if(msg?.type!=='client-request'||msg.method!=='im-attentive/test'||typeof msg.rpcId!=='string')return new Response(null,{status:400})
-      const value=await testDecision(ctx.credentials,msg.payload,req.signal,send)
+      const value=msg.payload?.action==='reference'
+        ? await credentialReference(msg.payload)
+        : await testDecision(ctx.credentials,msg.payload,req.signal,send)
       return Response.json({type:'server-response',rpcId:msg.rpcId,result:{ok:true,value}})
     },
   })
+}
+
+// Clients without Web Crypto use the same URL binding as live requests.
+async function credentialReference({service,url}){
+  if(typeof service!=='string'||!Object.hasOwn(defaults,service)||typeof url!=='string')return {code:'invalid'}
+  try{return {ref:await reference(service,url)}}catch{return {code:'address'}}
 }
 
 export async function testDecision(credentials,draft,caller,send=fetch){

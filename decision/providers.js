@@ -1,3 +1,5 @@
+import { webcrypto } from 'node:crypto'
+
 const defaults = {
   jev: ['https://api.typesafe.ai/v1/systemone','jev-latest'],
   openai: ['https://api.openai.com/v1/decisions','gpt-6-luna'],
@@ -13,7 +15,7 @@ function endpoint(value,service) {
 }
 async function reference(service,url) {
   const bytes = new TextEncoder().encode(endpoint(url,service))
-  const hash = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes))
+  const hash = new Uint8Array(await webcrypto.subtle.digest('SHA-256',bytes))
   return 'DSH_IM_'+service.toUpperCase()+'_'+Array.from(hash.slice(0,16),b=>b.toString(16).padStart(2,'0')).join('')
 }
 export { defaults, endpoint, reference }

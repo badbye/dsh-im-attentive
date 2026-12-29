@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "聊天历史技能",
+    "description": "优先使用 im_history，记录不足时提示使用飞书插件补查。"
+  }
+}

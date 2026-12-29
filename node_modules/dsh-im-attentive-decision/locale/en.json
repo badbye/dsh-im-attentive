@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Group message decisions",
+    "description": "Send messages that do not mention the bot and selected history to the decision model. Charges may apply."
+  }
+}

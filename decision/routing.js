@@ -1,4 +1,5 @@
 import { evaluate } from './providers.js'
+import { decisionInput, memberDirectory } from './context.js'
 async function bounded(parent, ms, task) {
   const signal = AbortSignal.any([parent, AbortSignal.timeout(ms)])
   signal.throwIfAborted()
@@ -16,16 +17,9 @@ function eligible({message,bot,source}) {
     message.via === 'platform' && !message.sender.self && !message.sender.isBot
 }
 
-async function classify(ctx, config, message, signal, send) {
-  const recent = config.historyCount ? ctx.im.history.before(message.chat.key, message.seq, config.historyCount) : []
-  const history = recent.map(m => ({ self: m.sender.self, text: m.text.slice(0, 500) }))
-  const text = JSON.stringify({ history, current: message.text.slice(0, 4000),
-    mentionsOthers: Boolean(message.mentions.users.length), mentionsAll: Boolean(message.mentions.all) })
-  return evaluate(ctx.credentials,config,text,signal,send)
-}
-
 export function decisions(ctx, current, send) {
   const lifetime = new AbortController()
+  const names = memberDirectory(ctx.im)
   ctx.effect(() => () => lifetime.abort())
   ctx.on('im/message', async (event, next) => {
     const {message,source,deliver} = event
@@ -36,7 +30,12 @@ export function decisions(ctx, current, send) {
     if (result.kind !== 'ignored' || result.reason ||
         !['group', 'topic', 'thread'].includes(message.chat.ref.type) || !message.text.trim()) return result
     try {
-      if (!await bounded(lifetime.signal, 12000, signal => classify(ctx, config, message, signal, send))) return result
+      if (!await bounded(lifetime.signal, 12000, async signal => {
+        const text = await decisionInput(ctx.im, names, config, message, event.bot.selfId)
+        signal.throwIfAborted()
+        if (config.includeNames && !current().includeNames) return false
+        return evaluate(ctx.credentials,config,text,signal,send)
+      })) return result
     } catch {
       ctx.logger.warn('群消息决策失败或超时，跳过本条消息。请检查决策模型配置。')
       return result

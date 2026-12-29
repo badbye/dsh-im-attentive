@@ -28,7 +28,7 @@ export async function testDecision(credentials,draft,caller,send=fetch){
     ![url,model,prompt].every(s=>typeof s==='string'&&s.trim()))return {code:'invalid'}
   try{endpoint(url,service)}catch{return {code:'address'}}
   const config={service,prompt,[service+'Url']:url,[service+'Model']:model}
-  const input=JSON.stringify({history:[],current:'助手，请帮忙把 45 分钟换算成秒。',mentionsOthers:false,mentionsAll:false})
+  const input=JSON.stringify({assistantId:'ou_example_bot',history:[],current:{id:'M1',sender:'ou_example_member',self:false,text:'助手，请帮忙把 45 分钟换算成秒。',mentions:[],mentionsSelf:false,mentionsAll:false},mentionsOthers:false,mentionsAll:false})
   const signal=AbortSignal.any([caller,AbortSignal.timeout(12000)])
   try{
     const source=key.trim()?{resolve:()=>({value:key.trim()})}:credentials

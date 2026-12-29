@@ -56,6 +56,8 @@ for (const mode of ['decision','decision-http','receipt']) test(mode+' settings 
     await change(node.root.findByType('input'),'LGTM');await save()
   }else{
     assert.ok(plugin.inject.includes('remote:credentials'))
+    assert.equal(input('checkbox').props.checked,false)
+    await act(async()=>input('checkbox').props.onChange({target:{checked:true}}))
     const {defaults,reference}=await import('./decision/providers.js')
     const refResult=await connection.rpc.call('/api','im-attentive/test',{action:'reference',service:'openai',url:'https://test.invalid/v1'})
     assert.deepEqual(refResult.value,{ref:await reference('openai','https://test.invalid/v1/decisions')})
@@ -122,6 +124,7 @@ for (const mode of ['decision','decision-http','receipt']) test(mode+' settings 
   if(kind==='receipt')assert.equal(node.root.findByType('input').props.value,'LGTM')
   else{
     await ready();assert.equal(view.value.service,'gemini');assert.equal(node.root.findByType('textarea').props.value,'custom')
+    assert.equal(input('checkbox').props.checked,true)
     assert.equal(input('password').props.placeholder,dict.stored);assert.equal(input('password').props.value,'')
     await act(async()=>button(dict.remove).props.onClick());await save();await ready();assert.equal(keys.size,3)
     assert.equal(input('password').props.placeholder,dict.missing)

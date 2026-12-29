@@ -1,0 +1,10 @@
+- insert:
+    - id: im-attentive-history
+      name: dsh-im-attentive-history
+    - id: im-attentive
+      name: dsh-im-attentive-receipt
+      config: {}
+    - id: im-attentive-decision
+      name: dsh-im-attentive-decision
+      disabled: true
+      config: {}

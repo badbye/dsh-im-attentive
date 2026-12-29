@@ -1,0 +1,43 @@
+{
+  "name": "dsh-im-attentive",
+  "version": "1.3.1",
+  "description": "飞书与 Lark 群聊回复决策、历史技能和消息回执",
+  "type": "module",
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "history",
+    "receipt",
+    "decision",
+    "icon.svg",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.21.0",
+    "dsh-im-attentive-history": "file:./history",
+    "dsh-im-attentive-receipt": "file:./receipt",
+    "dsh-im-attentive-decision": "file:./decision"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "devDependencies": {
+    "react": "^19.3.1",
+    "react-test-renderer": "^19.3.1"
+  },
+  "bundleDependencies": [
+    "dsh-im-attentive-history",
+    "dsh-im-attentive-receipt",
+    "dsh-im-attentive-decision"
+  ]
+}

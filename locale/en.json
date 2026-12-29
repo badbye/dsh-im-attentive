@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Feishu and Lark reply assistant",
+    "description": "Requires IM automation. History guidance and OnIt reactions are on by default. Configure a provider and model with an optional custom prompt to opt into sending unmentioned group messages for classification."
+  }
+}

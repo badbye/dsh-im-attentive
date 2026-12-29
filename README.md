@@ -36,10 +36,10 @@
 
 `main` 用于开发。请从 [release 分支](https://github.com/badbye/dsh-im-attentive/tree/release) 选择发布提交。该分支随附三个组件的源码，远程安装无需本地目录、安装脚本或私有凭据。
 
-在 DSH 的插件安装框中输入以下地址即可安装 1.3.3。
+在 DSH 的插件安装框中输入以下地址即可安装 1.3.4。
 
 ```text
-git+https://github.com/badbye/dsh-im-attentive.git#e9217f9ecf20d7ee43f8fff76e538ccc32ae5bc1
+git+https://github.com/badbye/dsh-im-attentive.git#7ce2d42899f34c37e92de74a43c649c8169ae608
 ```
 
 Git 来源固定到完整的 40 位提交号。要更新，请使用同一仓库中版本号更高的 release 提交替换 `#` 后的提交号。推送代码不会自动升级已安装的插件。DSH 0.4.0-rc.1 需要插件索引提供 Git 新版本列表，也可以在服务器用官方 CLI 对同一插件执行 `dsh plugin --profile web add` 并传入新的完整地址。

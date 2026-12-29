@@ -32,10 +32,18 @@
 
 ## 从 GitHub 安装与更新
 
-在 DSH 插件管理中使用本仓库的 Git 地址，末尾加 `#` 和完整的 40 位提交号。可从 GitHub 的提交页面复制提交号。远程服务器需要能访问 GitHub 和 npm 依赖源。
+`main` 用于开发。请从 [release 分支](https://github.com/badbye/dsh-im-attentive/tree/release) 选择发布提交。该分支随附三个组件的源码，远程安装无需本地目录、安装脚本或私有凭据。
 
-Git 来源不会自动跟随 main。更新时选择同一仓库中版本号更高的提交，使用该提交的完整 Git 地址。仅在插件索引提供新版记录时，DSH 才能据此列出新版本。
+在 DSH 的插件安装框中输入以下地址即可安装 1.3.3。
 
-## 本地开发与发布
+```text
+git+https://github.com/badbye/dsh-im-attentive.git#e9217f9ecf20d7ee43f8fff76e538ccc32ae5bc1
+```
 
-开发使用 `npm ci --ignore-scripts` 和 `node --test *.test.js`。npm 工作区会链接本地三个组件。Git 安装使用 pnpm 的 `path:` 子目录依赖，避免依赖本地路径或安装脚本。修改组件后先提交并推送源码，再将根包中对应子目录的 Git 引用更新到该源码提交，递增根包版本，刷新锁文件并验证 Git 安装。
+Git 来源固定到完整的 40 位提交号。要更新，请使用同一仓库中版本号更高的 release 提交替换 `#` 后的提交号。推送代码不会自动升级已安装的插件。DSH 0.4.0-rc.1 需要插件索引提供 Git 新版本列表，也可以在服务器用官方 CLI 对同一插件执行 `dsh plugin --profile web add` 并传入新的完整地址。
+
+## 开发与发布
+
+在 main 检出目录运行 `npm ci --ignore-scripts` 和 `node --test *.test.js`。修改组件后递增根包版本，同步锁文件并提交源码。运行 `bash release.sh` 创建仅含 Git 跟踪文件的发布提交。脚本只在本地生成提交并打印推送命令，不会自动推送。
+
+发布时，三个自有组件同时按 npm 的 bundledDependencies 目录布局写入 release 分支，由 pnpm 在安装时解析，第三方依赖仍由包管理器提供。请勿在开发目录直接切换到 release 分支。发布后在隔离环境用 pnpm 验证安装，再更新文档中示例地址。
